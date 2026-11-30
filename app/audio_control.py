@@ -2,9 +2,8 @@
 
 Wirkt auf den Standard-Audio-Sink (siehe README/scripts/fix_audio_sink.sh,
 das sicherstellt, dass das der HDMI-Ausgang zum Fernseher ist, nicht der
-Kopfhoereranschluss). Betrifft die Kiosk-Wiedergabe (YouTube/Jellyfin); Radio
-(mpv) laeuft bewusst direkt ueber ALSA und hat seine eigene, feste Lautstaerke
-(siehe config.yaml: radio.volume).
+Kopfhoereranschluss). Betrifft die Kiosk-Wiedergabe (YouTube/Jellyfin) und das
+Radio (mpv spielt ueber PipeWire, siehe app/radio.py).
 """
 
 from __future__ import annotations

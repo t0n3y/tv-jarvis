@@ -54,13 +54,30 @@ def start(cfg: Config) -> None:
         return
 
     PID_FILE.parent.mkdir(parents=True, exist_ok=True)
-    args = ["mpv", "--no-video", f"--volume={cfg.radio.volume}", "--really-quiet"]
-    if cfg.audio.alsa_device:
-        args.append(f"--audio-device=alsa/{cfg.audio.alsa_device}")
+    args = ["mpv", "--no-video", "--really-quiet"]
+    # Ueber PipeWire an den HDMI-Ausgang dieses Fernsehers: dann wirken die
+    # Lauter/Leiser-Knoepfe der Fernbedienung auch aufs Radio. mpv spielt
+    # dabei mit voller Lautstaerke, geregelt wird nur noch am Ausgang.
+    from app import audio_control
+
+    sink = audio_control.own_sink()
+    if sink and sink[1]:
+        args += ["--ao=pipewire", f"--audio-device=pipewire/{sink[1]}", "--volume=100"]
+    else:
+        # Kein PipeWire-Ausgang gefunden: wie frueher direkt per ALSA, mit
+        # fester Lautstaerke aus config.yaml (radio.volume)
+        args.append(f"--volume={cfg.radio.volume}")
+        if cfg.audio.alsa_device:
+            args.append(f"--audio-device=alsa/{cfg.audio.alsa_device}")
     args.append(stream_url)
 
+    # Der Dienst laeuft ohne Desktop-Umgebung - PipeWire findet mpv nur
+    # ueber XDG_RUNTIME_DIR des Benutzers
+    env = os.environ.copy()
+    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     proc = subprocess.Popen(
         args,
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
