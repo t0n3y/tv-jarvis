@@ -93,5 +93,24 @@
       button.textContent = "Lampen suchen";
     }
   });
-  app.onOpen(load);
+  ref("wake").addEventListener("change", async () => {
+    try {
+      await app.api.post("wake", { enabled: ref("wake").checked });
+      app.toast(ref("wake").checked ? "Weckerlicht an" : "Weckerlicht aus");
+    } catch (err) {
+      app.toast(err.message, true);
+    }
+  });
+  ref("wake-test").addEventListener("click", async () => {
+    try {
+      await app.api.post("wake/test", {});
+      app.toast("Licht flackert gleich – nach 5 Minuten noch einmal");
+    } catch (err) {
+      app.toast(err.message, true);
+    }
+  });
+  app.onOpen(async () => {
+    await load();
+    ref("wake").checked = (await app.api.get("wake")).enabled;
+  });
 })();

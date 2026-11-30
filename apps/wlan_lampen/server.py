@@ -7,6 +7,7 @@ lesbar - die Schluessel sind wie Passwoerter)."""
 
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, HTTPException, Request
@@ -132,6 +133,73 @@ def _apply_safe(device: dict, change: dict) -> dict:
     except Exception as exc:  # noqa: BLE001 - eine Lampe offline darf die anderen nicht stoppen
         ctx.log.warning("Lampe %s: %s", device.get("name"), exc)
         return {"id": device["id"], "ok": False, "error": str(exc)}
+
+
+# ---------- Weckerlicht ----------
+# Wecker klingelt: Lampen flackern, dann voll an in Kaltweiss, nach 5 Minuten
+# noch einmal flackern (falls man wieder eingeschlafen ist).
+
+FLICKER_TIMES = 5
+FLICKER_PAUSE = 0.35
+SECOND_FLICKER_SECONDS = 5 * 60
+
+
+def _wake_enabled() -> bool:
+    return bool(ctx.load("wake", {"enabled": True}).get("enabled", True))
+
+
+def _flicker_then_cold(device: dict) -> None:
+    try:
+        bulb = _bulb(device)
+        for _ in range(FLICKER_TIMES):
+            bulb.turn_on()
+            time.sleep(FLICKER_PAUSE)
+            bulb.turn_off()
+            time.sleep(FLICKER_PAUSE)
+        bulb.turn_on()
+        bulb.set_white_percentage(100, 100)  # volle Helligkeit, ganz kalt
+    except Exception as exc:  # noqa: BLE001
+        ctx.log.warning("Weckerlicht %s: %s", device.get("name"), exc)
+
+
+def _wake_sequence() -> None:
+    devices = _devices()
+    if not devices:
+        return
+    with ThreadPoolExecutor(max_workers=len(devices)) as pool:
+        list(pool.map(_flicker_then_cold, devices))
+
+
+def wake() -> None:
+    """Haken fuer den Wecker (app/plugins.py: run_wake_hooks)."""
+    if not _wake_enabled():
+        return
+    ctx.log.info("Weckerlicht: flackern, dann kaltweiss")
+    _wake_sequence()
+    timer = threading.Timer(SECOND_FLICKER_SECONDS, _wake_sequence)
+    timer.daemon = True
+    timer.start()
+
+
+@router.get("/wake")
+def get_wake() -> dict:
+    return {"enabled": _wake_enabled()}
+
+
+@router.post("/wake")
+async def set_wake(request: Request) -> dict:
+    body = await request.json()
+    ctx.save({"enabled": bool(body.get("enabled"))}, "wake")
+    return {"enabled": _wake_enabled()}
+
+
+@router.post("/wake/test")
+def test_wake() -> dict:
+    """Nur das Licht, ohne Wecker (zweites Flackern nach 5 Minuten inklusive)."""
+    if not _devices():
+        raise HTTPException(status_code=400, detail="Keine Lampen – erst „Lampen suchen“")
+    threading.Thread(target=wake, daemon=True).start()
+    return {"ok": True}
 
 
 @router.get("/devices")

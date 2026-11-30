@@ -28,6 +28,9 @@ STATE_FILE = ROOT_DIR / "data" / "state.json"
 def main(on_state_written: Callable[[], None] | None = None) -> None:
     cfg = get_config()
 
+    # Apps mit Weck-Aktion (z.B. WLAN-Lampen: Licht flackern lassen) sofort starten
+    plugins.run_wake_hooks()
+
     # Laeuft noch Musik (z.B. das Radio von gestern Abend), soll die Stimme
     # nicht dagegen ansprechen
     radio.stop()

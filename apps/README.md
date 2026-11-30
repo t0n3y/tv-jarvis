@@ -210,6 +210,11 @@ def briefing() -> str | None:
     return "Heute steht Milch auf der Einkaufsliste."
 
 
+def wake():
+    """Läuft, sobald der Wecker klingelt (eigener Thread, darf dauern) –
+    z. B. Licht an. Beispiel: apps/wlan_lampen."""
+
+
 async def background():
     """Läuft dauerhaft ab dem Start des Dienstes. Stürzt sie ab, startet sie
     nach einer Minute neu. Selbst prüfen, ob die App an ist."""

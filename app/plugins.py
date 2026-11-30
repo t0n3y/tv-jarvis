@@ -30,6 +30,7 @@ Optionale Haken in server.py (alle duerfen fehlen):
     def test() -> str             Knopf "Verbindung testen" im App Store
     def dashboard() -> dict|None  Kachel auf dem Fernseher-Dashboard
     def briefing() -> str|None    Satz fuer die Morgen-Ansage des Weckers
+    def wake()                    laeuft, sobald der Wecker klingelt (eigener Thread)
     async def background()        laeuft dauerhaft ab dem Start des Dienstes
 """
 
@@ -259,6 +260,21 @@ def dashboard_panels() -> list[dict]:
             "color": manifests[app_id]["color"],
         })
     return panels
+
+
+def run_wake_hooks() -> None:
+    """Wecker klingelt: wake() jeder eingeschalteten App im Hintergrund
+    starten (z.B. Licht flackern lassen) - blockiert die Morgen-Routine nicht."""
+    import threading
+
+    for app_id, fn in _hook("wake"):
+        def run(app_id=app_id, fn=fn) -> None:
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                logger.exception("App %s: wake() fehlgeschlagen", app_id)
+
+        threading.Thread(target=run, name=f"wake-{app_id}", daemon=True).start()
 
 
 def briefing_texts() -> list[str]:
